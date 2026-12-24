@@ -1,0 +1,27 @@
+name: Yayin (onumuzdeki haftalar)
+on:
+  push: { branches: [main] }
+  schedule: [{ cron: "23 14 * * 1,4" }]
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  yayin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { filter: "blob:none", sparse-checkout: ".yayin" }
+      - name: Dosyalari sec
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/trees/$GITHUB_SHA?recursive=1" --jq 'if .truncated then error("agac eksik") else .tree[] | select(.type=="blob") | "\(.mode) blob \(.sha) \(.size)\t\(.path)" end' > /tmp/agac.txt
+          TZ=Europe/Istanbul python3 .yayin/sec.py < /tmp/agac.txt > /tmp/liste.txt
+          sed 's#^#/#' /tmp/liste.txt | git sparse-checkout set --no-cone --stdin
+          mkdir _site && tar cf - -T /tmp/liste.txt | tar xf - -C _site
+          touch _site/.nojekyll; du -sh _site; test "$(find _site -type f ! -name .nojekyll | wc -l)" -eq "$(wc -l < /tmp/liste.txt)"
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site, retention-days: 1 }
+      - id: d
+        uses: actions/deploy-pages@v4
