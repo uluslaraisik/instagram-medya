@@ -3,13 +3,13 @@ on:
   push: { branches: [main] }
   schedule: [{ cron: "23 14 * * 1,4" }]
   workflow_dispatch:
-permissions: { contents: read, pages: write, id-token: write }
+permissions: { actions: read, contents: read, pages: write, id-token: write }
 concurrency: { group: pages, cancel-in-progress: true }
 jobs:
   yayin:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url || steps.d2.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v4
         with: { filter: "blob:none", sparse-checkout: ".yayin" }
@@ -23,5 +23,18 @@ jobs:
           touch _site/.nojekyll; du -sh _site; test "$(find _site -type f ! -name .nojekyll | wc -l)" -eq "$(wc -l < /tmp/liste.txt)"
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site, retention-days: 1 }
+      - name: Paketin listede gorunmesini bekle
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          for i in $(seq 24); do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '[.artifacts[]|select(.name=="github-pages")]|length')
+            [ "$n" -ge 1 ] && sleep 5 && exit 0; sleep 5
+          done; exit 1
       - id: d
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.d.outcome == 'failure'
+        run: sleep 30
+      - id: d2
+        if: steps.d.outcome == 'failure'
         uses: actions/deploy-pages@v4
