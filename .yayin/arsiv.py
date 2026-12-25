@@ -18,7 +18,7 @@ if k == 'liste':
         if y in g: print('::warning::Hem depoda hem arsivde: ' + y, file=sys.stderr)
         else: print(f'100644 blob arsiv {b}\t{y}')
 elif k == 'ayikla':
-    g = agac(sys.argv[3]); print('\n'.join(y for y in satir(sys.argv[2]) if y in g))
+    g = agac(sys.argv[3]); sys.stdout.write(''.join(y + '\n' for y in satir(sys.argv[2]) if y in g))
 elif k == 'indir':
     R = os.environ['GITHUB_REPOSITORY']; n = 0
     for y in satir(sys.argv[2]):
