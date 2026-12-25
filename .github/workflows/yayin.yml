@@ -17,9 +17,13 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh api "repos/$GITHUB_REPOSITORY/git/trees/$GITHUB_SHA?recursive=1" --jq 'if .truncated then error("agac eksik") else .tree[] | select(.type=="blob") | "\(.mode) blob \(.sha) \(.size)\t\(.path)" end' > /tmp/agac.txt
-          TZ=Europe/Istanbul python3 .yayin/sec.py < /tmp/agac.txt > /tmp/liste.txt
-          sed 's#^#/#' /tmp/liste.txt | git sparse-checkout set --no-cone --stdin
-          mkdir _site && tar cf - -T /tmp/liste.txt | tar xf - -C _site
+          cp -r .yayin /tmp/yayin
+          python3 /tmp/yayin/arsiv.py liste /tmp/agac.txt > /tmp/arsiv.txt
+          cat /tmp/agac.txt /tmp/arsiv.txt | TZ=Europe/Istanbul python3 .yayin/sec.py > /tmp/liste.txt
+          python3 /tmp/yayin/arsiv.py ayikla /tmp/liste.txt /tmp/agac.txt > /tmp/git.txt
+          sed 's#^#/#' /tmp/git.txt | git sparse-checkout set --no-cone --stdin
+          mkdir _site && tar cf - -T /tmp/git.txt | tar xf - -C _site
+          python3 /tmp/yayin/arsiv.py indir /tmp/liste.txt _site
           touch _site/.nojekyll; du -sh _site; test "$(find _site -type f ! -name .nojekyll | wc -l)" -eq "$(wc -l < /tmp/liste.txt)"
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site, retention-days: 1 }
